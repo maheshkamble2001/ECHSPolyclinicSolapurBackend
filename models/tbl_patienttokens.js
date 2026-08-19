@@ -6,10 +6,15 @@ module.exports = (sequelize, DataTypes) => {
     static associate(models) {
 
       // Doctor relationship
-    //   tbl_patienttokens.belongsTo(models.tbl_doctors, {
-    //     foreignKey: "doctorid",
-    //     as: "doctor",
-    //   });
+      // tbl_patienttokens.belongsTo(models.tbl_doctors, {
+      //   foreignKey: "doctorid",
+      //   targetKey:"doctorid",
+      //   as: "doctorid",
+      // });
+      tbl_patienttokens.belongsTo(models.tbl_doctors, {
+        foreignKey: "doctorid",
+        as: "doctor",
+      });
 
     }
   }
@@ -55,3 +60,5 @@ module.exports = (sequelize, DataTypes) => {
 
   return tbl_patienttokens;
 };
+
+
