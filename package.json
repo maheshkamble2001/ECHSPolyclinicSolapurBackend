@@ -9,8 +9,8 @@
     "dev": "nodemon index.js"
   },
   "engines": {
-    "node": "24.x",
-    "npm": "10.x"
+    "node": "24.19.0",
+    "npm": "11.x"
   },
   "author": "Mahesh",
   "license": "ISC",
