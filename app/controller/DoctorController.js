@@ -139,9 +139,15 @@ exports.listDoctorwiseTokens = async function (req, res) {
             [Op.substring]: search,
           },
         },
+        {
+          
+          '$doctor.doctorname$': {
+            [Op.substring]: search,
+          },
+        },
       ];
     }
-
+ 
    
 
     const { rows: tokenRows, count: totalRecords } =
