@@ -8,7 +8,8 @@ const { Validator } = require("node-input-validator");
 const path = require("path");
 const { decrypter } = require("../helper/crypto");
 const BASE_URL = process.env.BASE_URL;
-const jwt1 = require("jsonwebtoken");
+const jwt = require("jsonwebtoken");
+const jwtConfig = require("../../config/jwt.config");
 const { Op, Sequelize } = require("sequelize");
 
 exports.listDoctors = async function (req, res) {
@@ -18,15 +19,17 @@ exports.listDoctors = async function (req, res) {
     if (!requests) {
       return failed(res, "Internal server error");
     }
-
+   
     let search = requests.search?.trim() || "";
     let page = parseInt(requests.page) || 1;
     let limit = parseInt(requests.limit) || 10;
     let offset = (page - 1) * limit;
-    // let doctorid = requests.doctorid ? parseInt(requests.doctorid) : null;
+    let doctorid = requests.doctorid ? parseInt(requests.doctorid) : null;
   
     const whereClause = {};
-
+     if (doctorid) {
+      whereClause.id = doctorid;
+    }
     if (search != "") {
       whereClause[Op.or] = [
         {
@@ -48,9 +51,10 @@ exports.listDoctors = async function (req, res) {
     const { rows: DoctorsData, count: totalRecords } =
       await Doctors.findAndCountAll({
         where: whereClause,
-        order: [["id", "DESC"]],
-        limit,
-        offset,
+        order: [["addedon", "DESC"],
+      ["id","DESC"]],
+        // limit,
+        // offset,
         
       });
    
@@ -60,11 +64,43 @@ exports.listDoctors = async function (req, res) {
       pagination: {
         totalRecords,
         currentPage: page,
-        limit,
+        // limit,
       },
     });
   } catch (error) {
     console.error("Error in listDoctor:", error);
+    return failed(res, error.message);
+  }
+};
+
+exports.getDoctorById = async function (req, res) {
+  try {
+    let requests = await decrypter(req.query);
+
+    if (!requests) {
+      return failed(res, "Internal server error");
+    }
+
+    let doctorid = requests.doctorid ? parseInt(requests.doctorid) : null;
+
+    if (!doctorid) {
+      return failed(res, "Doctor ID is required");
+    }
+
+    const doctor = await Doctors.findOne({
+      where: {
+        id: doctorid,
+      },
+      attributes: ["id", "doctorid", "doctorname", "roomname", "addedon"],
+    });
+
+    if (!doctor) {
+      return failed(res, "Doctor not found");
+    }
+
+    return success(res, "Doctor details fetched successfully", doctor);
+  } catch (error) {
+    console.error("Error in getDoctorById:", error);
     return failed(res, error.message);
   }
 };
@@ -115,70 +151,10 @@ exports.listDoctorswithoutpagination= async function (req, res) {
   }
 };
 
-exports.listDoctorwiseTokens = async function (req, res) {
-  try {
-    let requests = await decrypter(req.query);
 
-    if (!requests) {
-      return failed(res, "Internal server error");
-    }
 
-    let search = requests.search?.trim() || "";
-    let page = parseInt(requests.page) || 1;
-    let limit = parseInt(requests.limit) || 10;
-    let offset = (page - 1) * limit;
 
-    const whereClause = {
-      isdeleted: 0,
-    };
 
-    if (search != "") {
-      whereClause[Op.or] = [
-        {
-          tokenno: {
-            [Op.substring]: search,
-          },
-        },
-        {
-          
-          '$doctor.doctorname$': {
-            [Op.substring]: search,
-          },
-        },
-      ];
-    }
- 
-   
-
-    const { rows: tokenRows, count: totalRecords } =
-      await PatientToken.findAndCountAll({
-        where: whereClause,
-        include: [
-      {
-        model: Doctors,
-        as: "doctor",
-        attributes: ["id", "doctorname", "roomname"],
-        required: false,
-      },
-    ],
-        order: [["id", "DESC"]],
-        limit: limit,
-        offset: offset,
-      });
-
-    return success(res, "Tokens fetched successfully", {
-      tokens: tokenRows,
-      pagination: {
-        totalRecords,
-        currentPage: page,
-        limit,
-      },
-    });
-  } catch (error) {
-    console.error("Error in listDoctorwiseTokens:", error);
-    return failed(res, error.message);
-  }
-};
 exports.doctorLogin = async function (req, res) {
   try {
     const request = await decrypter(req.body);
@@ -187,7 +163,7 @@ exports.doctorLogin = async function (req, res) {
     }
 
     const v = new Validator(request, {
-      email: "required|email",
+      email: "required",
       password: "required"
     });
 
@@ -199,24 +175,25 @@ exports.doctorLogin = async function (req, res) {
     const PASSWORD = process.env.LOGIN_PASSWORD;
 
     if (request.email !== USERNAME || request.password !== PASSWORD) {
-      return failed(res, "Invalid email or password");
+      return failed(res, "Invalid username or password");
     }
 
-    // const token = jwt.sign(
-    //   {
-    //     email: request.email,
-    //     role: "doctor"
-    //   },
-    //   jwtConfig.secret,
-    //   { expiresIn: "24h" }
-    // );
+    const token = jwt.sign(
+      {
+        email: request.email,
+        role: "doctor"
+      },
+      jwtConfig.secret,
+      { expiresIn: "7d" }
+    );
 
     return success(res, "Doctor logged in successfully", {
     
       user: {
         email: request.email,
         role: "doctor"
-      }
+      },
+       token: token
     });
   } catch (error) {
     console.error("Error in doctorLogin:", error);

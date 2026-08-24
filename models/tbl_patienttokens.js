@@ -14,6 +14,7 @@ module.exports = (sequelize, DataTypes) => {
       tbl_patienttokens.belongsTo(models.tbl_doctors, {
         foreignKey: "doctorid",
         as: "doctor",
+        targetKey: "id", 
       });
 
     }
